@@ -1,4 +1,4 @@
-from backend.config import get_settings
+from backend.services.config import get_settings
 
 if __name__ == '__main__':
     print(get_settings().db_host)

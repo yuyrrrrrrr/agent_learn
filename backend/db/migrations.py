@@ -9,7 +9,7 @@ from typing import Tuple
 
 from sqlalchemy import text
 
-from backend.dependencies import AsyncSessionLocal
+from backend.services.dependencies import AsyncSessionLocal
 
 sql_list: list[Tuple[str, str]] = [
     ("添加权重字段", "alter table resume_reviews add column if not exists test float"),

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 import uvicorn
 
-from backend.config import get_settings
+from backend.services.config import get_settings
 from backend.api import router as root_router
 
 from backend.core.logger import configure_logging, get_logger

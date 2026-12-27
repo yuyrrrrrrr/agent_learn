@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from passlib.context import CryptContext
 import jwt
 
-from backend.config import get_settings
+from backend.services.config import get_settings
 from backend.core.logger import get_logger
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")

@@ -4,7 +4,7 @@ import asyncio
 
 from sqlalchemy import text
 
-from backend.dependencies import AsyncSessionLocal
+from backend.services.dependencies import AsyncSessionLocal
 
 _MIGRATIONS: list[tuple[str, str]] = [
     # ("resume", 'alter table resume_views add column weight_score float')

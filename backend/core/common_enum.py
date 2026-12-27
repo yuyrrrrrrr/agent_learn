@@ -1,7 +1,7 @@
 # 定义AgentType的枚举
 from enum import StrEnum, auto, unique
 
-from backend.config import get_settings
+from backend.services.config import get_settings
 from pandas import unique
 
 settings = get_settings()  # 引入单例配置

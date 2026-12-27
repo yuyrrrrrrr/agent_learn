@@ -2,7 +2,7 @@ import asyncio
 
 from sqlalchemy import text
 
-from backend.dependencies import AsyncSessionLocal
+from backend.services.dependencies import AsyncSessionLocal
 from passlib.context import CryptContext
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")

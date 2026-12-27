@@ -5,9 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.config import get_settings
+from backend.services.config import get_settings
 from backend.core.secuiry import verify_password, create_access_token
-from backend.dependencies import get_db
+from backend.services.dependencies import get_db
 
 router = APIRouter()  # 子路由
 
