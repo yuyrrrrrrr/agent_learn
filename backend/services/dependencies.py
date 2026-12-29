@@ -1,7 +1,7 @@
 # 提供数据库会话给其他模块使用
 # pg
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
-from backend.services.config import get_settings
+from backend.config import get_settings
 
 
 settings = get_settings()

@@ -5,7 +5,7 @@ from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel
 
-from backend.services.config import get_settings
+from backend.config import get_settings
 from backend.core.common_enum import AgentType, ModelType
 
 
@@ -103,49 +103,6 @@ class LLMFactory:
         if agent_type in cls._backup:
             cls._cache[agent_type] = cls._backup.pop(agent_type)
 
-
-def with_retry(agent_type: AgentType):
-    """三层兜底装饰器：重试 → 模型切换 → 专项降级"""
-
-    def decorator(fn):
-        @wraps(fn)  # 保持原函数元信息 __name__ / __doc__ / __module__
-        async def wrapper(*args, **kwargs):
-            # ── 第一层：重试（主模型 deepseek）────────────────────
-            last_error: Optional[Exception] = None
-
-            for attempt in range(MAX_RETRIES + 1):
-                try:
-                    return await asyncio.wait_for(fn(*args, **kwargs), MAX_WAIT_TIME)
-                except UNRECOVERABLE_EXCEPTIONS as e:
-                    # 输入不合法 / 认证失败，重试没有意义，直接抛
-                    logger.info(event="捕获到不可重试异常，直接抛出", error=e, agent_type=agent_type)
-                    raise
-                except RETRY_EXCEPTIONS as e:
-                    last_error = e
-                    logger.info(event=f"第一层：主模型第{attempt + 1}次调用失败", error=e, agent_type=agent_type)
-                    if attempt < MAX_RETRIES:
-                        await asyncio.sleep(RETRY_DELAYS[attempt])
-
-            # ── 第二层：模型切换（deepseek 挂了 → 换 glm 再试）──────
-            logger.info(event="第一层重试耗尽，切换到备用模型 glm", error=last_error, agent_type=agent_type)
-            try:
-                LLMFactory.switch_to_fallback(agent_type)   # 缓存里的 deepseek 换成 glm
-                res = await asyncio.wait_for(fn(*args, **kwargs), MAX_WAIT_TIME)
-                logger.info(event="第二层：备用模型 glm 调用成功", agent_type=agent_type)
-                return res
-            except RETRY_EXCEPTIONS as e:
-                last_error = e
-                logger.info(event="第二层：备用模型 glm 也失败，进入第三层", error=e, agent_type=agent_type)
-            finally:
-                # 无论 glm 成功还是失败，都把缓存切回 deepseek，
-                # 保证下一个请求仍然优先使用主模型（deepseek 可能已经恢复）
-                LLMFactory.restore_default(agent_type)
-
-            # ── 第三层：各 Agent 专项降级─────
-
-        return wrapper
-
-    return decorator
 
 # 获取自由文本产出的模型对象
 def get_llm(agent_type: AgentType | str):

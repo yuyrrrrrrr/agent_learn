@@ -2,7 +2,7 @@
 import logging
 import sys
 
-from backend.services.config import get_settings
+from backend.config import get_settings
 
 
 class Logger:
