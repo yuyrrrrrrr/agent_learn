@@ -9,10 +9,17 @@ from typing import Tuple
 
 from sqlalchemy import text
 
-from backend.services.dependencies import AsyncSessionLocal
+from backend.dependencies import AsyncSessionLocal
 
 sql_list: list[Tuple[str, str]] = [
-    ("添加权重字段", "alter table resume_reviews add column if not exists test float"),
+    (
+        "添加简历审查表的虚拟删除字段",
+        "alter table resume_reviews add column if not exists is_deleted bool default false"
+    ),
+    (
+        "添加简历审查表中的权重分字段",
+        "alter table resume_reviews add column if not exists weighted_score float"
+    ),
 ]
 
 

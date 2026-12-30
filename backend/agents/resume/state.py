@@ -106,6 +106,7 @@ class ResumeState(TypedDict):
     """简历审查 Agent 完整 State。字段按数据流阶段分组，对应各节点的产出。"""
 
     # ── 请求上下文 ──
+    target_position: str
     messages:       Annotated[list[BaseMessage], add_messages]  # 对话消息（追加合并）
     student_id:     str
     tenant_id:      str
@@ -131,12 +132,15 @@ class ResumeState(TypedDict):
     issues:          list[dict]      # diagnose_issues 产出：IssueItem 列表，按优先级排序
     summary_scores:  str
     high_issues:     str
+    summary_dim_qa_str:   str
+    summary_dim_score_str: str
 
     # ── 整体评价 ──
     summary:         Optional[dict]  # generate_summary 产出：ResumeSummary.model_dump()
 
     # ── 降级标记 ──
     fallback_used:    bool
+    fallback_bool:    bool
     structured_output: Optional[dict]
 
 

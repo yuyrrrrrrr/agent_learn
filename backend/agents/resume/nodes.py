@@ -9,7 +9,7 @@ from backend.agents.resume.prompts import SYSTEM_PROMPT, EXTRACT_STRUCTURED_PROM
     DIMENSION_REVIEW_PROMPTS, DIAGNOSE_THINK_PROMPT, DIAGNOSE_ISSUES_PROMPT, GENERATE_SUMMARY_PROMPT
 from backend.agents.resume.state import ResumeState, ResumeStructured, DimensionScore, IssueList, ResumeSummary
 from backend.agents.resume.utils import _sync_extract_text, _build_structured_summary, SIX_DIMENSIONS, \
-    _empty_dimension_score
+    _empty_dimension_score, save_db
 from backend.core.common_enum import AgentType
 from backend.core.llm_factory import get_structed_llm, get_llm
 from backend.core.logger import get_logger
@@ -182,6 +182,7 @@ async def summary_node(state: ResumeState):
     summary_scores = state.get("summary_scores")  # 各个维度评分
     high_issues = state.get("high_issues")
     weighted_score = state.get("weighted_score")
+    target_position = state.get("target_position", "AI大模型应用工程师")
 
     # GENERATE_SUMMARY_PROMPT.format(
     #     structured_summary=abstract,
@@ -199,12 +200,19 @@ async def summary_node(state: ResumeState):
                 scores_summary=summary_scores,
                 high_issues=high_issues,
                 weighted_score=weighted_score,
-                target_position="AI大模型应用工程师"
+                target_position=target_position
             ))
         ])
 
     summary = await retry_async(lambda: inner())
     return {"summary": summary.model_dump()}
+
+
+async def save_node(state: ResumeState):
+    logger.info("开始落库", agent_type=AgentType.RESUME)
+    await save_db(state)
+    logger.info("落库完成", agent_type=AgentType.RESUME)
+    return {}
 
 
 # 兼容测试和参考实现中的命名

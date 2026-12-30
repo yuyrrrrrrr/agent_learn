@@ -1,3 +1,12 @@
+import json
+from pathlib import Path
+
+from sqlalchemy import text
+
+from backend.agents.resume.state import ResumeState
+from backend.dependencies import AsyncSessionLocal
+
+
 def _sync_extract_text(pdf_path: str) -> dict:
     import pymupdf  # PyMuPDF
     with pymupdf.open(pdf_path) as doc:
@@ -80,3 +89,42 @@ SIX_DIMENSIONS = [
     {"key": "quantification", "name": "量化程度", "weight": 0.10, "focus": "..."},
     {"key": "authenticity", "name": "真实可信度", "weight": 0.05, "focus": "..."},
 ]
+
+
+async def save_db(state: ResumeState):
+    structured = state.get("structured")  # 结构化数据
+    scores = state.get("dimension_scores")  # 六个维度的分数
+    issues = state.get("issues")  # 逐个问题诊断
+    summary = state.get("summary")  # 汇总数据
+    update_sql = '''
+     update resume_reviews set
+      structured_data =:structured,
+      scores=:scores,
+      issues=:issues,
+      summary=:summary,
+      weighted_score=:weighted_score,
+      status='done'
+      where id=:id
+    '''
+    fail_sql = '''
+      update resume_reviews set status='failed' where id=:id
+    '''
+    async with AsyncSessionLocal() as session:
+        try:
+            await session.execute(text(update_sql), {
+                "structured": json.dumps(structured, ensure_ascii=False),
+                "scores": json.dumps(scores, ensure_ascii=False),
+                "issues": json.dumps(issues, ensure_ascii=False),
+                "summary": json.dumps(summary, ensure_ascii=False),
+                "weighted_score": state.get("weighted_score"),
+                "id": state.get("review_id")
+            })
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            await session.execute(text(fail_sql), {"id": state.get("review_id")})
+            await session.commit()
+        finally:
+            pdf_path = state.get("pdf_local_path")
+            if pdf_path and Path(pdf_path).exists():
+                Path(pdf_path).unlink()
