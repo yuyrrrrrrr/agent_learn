@@ -1,5 +1,4 @@
 # 创建Agent的枚举
-from enum import StrEnum, auto, unique
 from typing import Type
 
 from langchain.chat_models import init_chat_model
@@ -7,28 +6,11 @@ from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel
 
 from backend.config import get_settings
-
-
-# 定义AgentType的枚举
-
-@unique  # 表示枚举不能重复
-class AgentType(StrEnum):
-    QA = auto()
-    INTERVIEW = auto()
-    RESUME = auto()
-    EXAM = auto()
-    GENERAL = auto()  # 额外加个通用
+from backend.core.common_enum import AgentType, ModelType
 
 
 # init_chat_model
 settings = get_settings()  # 引入单例配置
-
-
-@unique
-class ModelType(StrEnum):
-    DEEPSEEK_CHAT = settings.deepseek_model_chat
-    DEEPSEEK_MODEL_CODER = settings.deepseek_model_coder
-    GLM_MODEL = settings.glm_model
 
 
 # 针对每个Agent做不同的大模型配置
@@ -90,23 +72,36 @@ LLM_ROUTING = {
 
 
 class LLMFactory:
-    # 缓存-如果别人已经init过了你是可以直接拿别人已经创建过的model的
-    _cache: dict[AgentType, BaseChatModel] = {}  # 字典是空的
+    _cache: dict[AgentType, BaseChatModel] = {}  # agent_type -> 当前正在使用的模型对象
+    _backup: dict[AgentType, BaseChatModel] = {}  # agent_type -> 被替换下来的主模型（deepseek），供恢复用
+
+    @classmethod
+    def _create(cls, agent_type: AgentType | str, provider: str, model: str) -> BaseChatModel:
+        """按「厂商 + 模型名」创建一个模型对象"""
+        params = LLM_ROUTING[agent_type].model_dump()  # 非敏感配置（temperature/max_tokens/...）
+        params.pop("provider")  # provider 不能传给 init_chat_model
+        params["model"] = model  # ★ 模型名要跟着厂商走：deepseek-chat ↔ glm
+        return init_chat_model(**params, **PROVIDER_CONFIG[provider])
 
     @classmethod
     def get_llm(cls, agent_type: AgentType | str):
         if agent_type not in cls._cache:
-            # 如果缓存中没有则创建
-            # QA
-            base_config = LLM_ROUTING[agent_type]  # 拿到非敏感信息
-            # base_config.provider 获取敏感信息就可以
-            basic_dic = base_config.model_dump()  # 拿到非敏感信息的字典
-            # basic_dic和base_config是毫无关系的
-            basic_dic.pop("provider")  # 删除字典中多余的provider 不删除会报错
-            cls._cache[agent_type] = init_chat_model(**basic_dic, **PROVIDER_CONFIG[base_config.provider])
+            config = LLM_ROUTING[agent_type]
+            cls._cache[agent_type] = cls._create(agent_type, config.provider, config.model)
         return cls._cache[agent_type]
 
-    pass
+    # ── 新增：供第二层兜底使用的「备用模型切换」──────────────
+    @classmethod
+    def switch_to_fallback(cls, agent_type: AgentType | str):
+        """主模型不可用：把缓存里的模型换成 glm（原来的 deepseek 先暂存）"""
+        cls._backup[agent_type] = cls.get_llm(agent_type)
+        cls._cache[agent_type] = cls._create(agent_type, "glm", settings.glm_model)
+
+    @classmethod
+    def restore_default(cls, agent_type: AgentType | str):
+        """恢复主模型：把暂存的 deepseek 模型放回缓存"""
+        if agent_type in cls._backup:
+            cls._cache[agent_type] = cls._backup.pop(agent_type)
 
 
 # 获取自由文本产出的模型对象

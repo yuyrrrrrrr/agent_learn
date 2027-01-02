@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pydantic_settings import SettingsConfigDict, BaseSettings
 from functools import lru_cache
 
@@ -23,10 +23,15 @@ class Settings(BaseSettings):
     milvus_port: int = 19531  # 本机 19530 已占用，隔离到 19531
 
     # ── 大模型（DeepSeek）──
-    deepseek_api_key: str  # 必填：DeepSeek 的 API Key
+    deepseek_api_key: str = Field(validation_alias="DEEPSEEK_API_KEY")  # 必填：DeepSeek 的 API Key
     deepseek_base_url: str = "https://api.deepseek.com/v1"  # DeepSeek 接口地址
     deepseek_model_chat: str = "deepseek-chat"  # 对话模型名
     deepseek_model_coder: str = "deepseek-coder"  # 代码模型名
+
+    # ── 大模型（GLM 备用）──
+    glm_api_key: str = Field(default="", validation_alias="GLM_API_KEY")  # 可选：GLM 的 API Key
+    glm_base_url: str = "https://open.bigmodel.cn/api/paas/v4"
+    glm_model: str = "glm-5.4"
 
     # ── 本地模型权重路径 ──
     reranker_model_path: str = "./models/reranker/bge-reranker-large"  # 精排模型

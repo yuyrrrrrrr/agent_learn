@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简历优化 Agent 完整流程图（LangGraph）</title>
+    <style>
+        :root {
+            --bg: #f6f8fc;
+            --title: #10233f;
+            --subtle: #5b6b82;
+            --arrow: #64748b;
+            --loop: #e8590c;
+            --pass: #2b8a3e;
+            --card-border: #cbd5e1;
+            --start: #2b8a3e;
+            --review: #1f3a5f;
+            --optimize: #0b5fff;
+            --score: #6741d9;
+            --decision: #d9480f;
+            --hitl: #e67700;
+            --render: #0b7285;
+            --transcript: #2b8a3e;
+            --qa: #9c36b5;
+            --archive: #1f3a5f;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 28px 20px 48px;
+            background: var(--bg);
+            color: #1f2933;
+            font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", Arial, sans-serif;
+            line-height: 1.55;
+        }
+        .page { max-width: 1560px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 26px; }
+        header h1 { margin: 0 0 8px; color: var(--title); font-size: 32px; letter-spacing: 0.5px; }
+        header p { margin: 0; color: var(--subtle); font-size: 15px; }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 300px minmax(520px, 1fr) 320px;
+            gap: 22px;
+            align-items: start;
+        }
+        .side { display: flex; flex-direction: column; gap: 16px; }
+        .panel {
+            background: #fff;
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            overflow: hidden;
+            font-size: 13px;
+        }
+        .panel h3 {
+            margin: 0;
+            padding: 10px 14px;
+            font-size: 15px;
+            color: #fff;
+            background: var(--review);
+        }
+        .panel.orange h3 { background: var(--loop); }
+        .panel.teal h3 { background: var(--render); }
+        .panel.purple h3 { background: var(--score); }
+        .panel.blue h3 { background: var(--optimize); }
+        .panel.green h3 { background: var(--transcript); }
+        .panel.qa h3 { background: var(--qa); }
+        .panel .body { padding: 10px 14px 12px; }
+        .panel .body h4 { margin: 8px 0 4px; font-size: 13px; color: #334155; }
+        .panel .body h4:first-child { margin-top: 0; }
+        .panel .body p { margin: 3px 0; }
+        .panel .body ul { margin: 3px 0; padding-left: 17px; }
+        .panel .body li { margin: 2px 0; }
+        code {
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 12px;
+            background: #eef2f7;
+            padding: 1px 4px;
+            border-radius: 4px;
+            color: #213547;
+        }
+
+        /* 中间主流程 */
+        .flow { display: flex; flex-direction: column; align-items: stretch; }
+        .flow-row { display: flex; justify-content: center; width: 100%; }
+        .node {
+            width: 100%;
+            background: #fff;
+            border: 2px solid var(--card-border);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        }
+        .node .node-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 16px;
+            color: #fff;
+            font-weight: 700;
+            font-size: 16px;
+        }
+        .node .node-body { padding: 10px 16px 12px; font-size: 13.5px; }
+        .node .node-body p { margin: 3px 0; }
+        .badge {
+            background: #fff;
+            color: #333;
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-weight: 700;
+        }
+        .node.start { border-color: var(--start); }
+        .node.start .node-title { background: var(--start); }
+        .node.review { border-color: var(--review); }
+        .node.review .node-title { background: var(--review); }
+        .node.optimize { border-color: var(--optimize); }
+        .node.optimize .node-title { background: var(--optimize); }
+        .node.score { border-color: var(--score); }
+        .node.score .node-title { background: var(--score); }
+        .node.decision { border-color: var(--decision); background: #fff4e6; }
+        .node.decision .node-title { background: var(--decision); }
+        .node.hitl { border-color: var(--hitl); border-style: dashed; background: #fff9db; }
+        .node.hitl .node-title { background: var(--hitl); }
+        .node.render { border-color: var(--render); }
+        .node.render .node-title { background: var(--render); }
+        .node.transcript { border-color: var(--transcript); }
+        .node.transcript .node-title { background: var(--transcript); }
+        .node.qa { border-color: var(--qa); }
+        .node.qa .node-title { background: var(--qa); }
+        .node.archive { border-color: var(--archive); }
+        .node.archive .node-title { background: var(--archive); }
+        .node.end { border-color: var(--start); }
+        .node.end .node-title { background: var(--start); }
+
+        /* 箭头 */
+        .arrow {
+            position: relative;
+            align-self: center;
+            width: 3px;
+            height: 30px;
+            background: var(--arrow);
+            margin: 0 auto;
+            flex: 0 0 auto;
+        }
+        .arrow::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: -9px;
+            transform: translateX(-50%);
+            border-left: 7px solid transparent;
+            border-right: 7px solid transparent;
+            border-top: 11px solid var(--arrow);
+        }
+        .arrow.green { background: var(--pass); }
+        .arrow.green::after { border-top-color: var(--pass); }
+        .arrow-label {
+            align-self: center;
+            font-size: 12px;
+            color: var(--subtle);
+            background: var(--bg);
+            padding: 1px 8px;
+            margin-top: -4px;
+        }
+        .arrow-label.green { color: var(--pass); font-weight: 700; }
+        .arrow-label.orange { color: var(--loop); font-weight: 700; }
+
+        /* 循环控制区 */
+        .loop-wrap {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+            align-items: stretch;
+        }
+        .loop-card {
+            border: 2px dashed var(--loop);
+            background: #fff4e6;
+            border-radius: 12px;
+            padding: 8px 12px;
+            font-size: 12.5px;
+            color: #7c2d12;
+            position: relative;
+        }
+        .loop-card strong { display: block; margin-bottom: 3px; color: var(--loop); }
+        .loop-card::after {
+            content: "↺";
+            position: absolute;
+            right: -18px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 24px;
+            color: var(--loop);
+            background: var(--bg);
+            padding: 0 2px;
+        }
+        .qa-loop-arrow {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 6px;
+            color: var(--loop);
+            font-size: 12.5px;
+            font-weight: 700;
+            margin: 6px 4px 0;
+        }
+        .qa-loop-arrow::before { content: "↺"; font-size: 18px; }
+
+        .status-flow {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            font-size: 12.5px;
+        }
+        .chip {
+            background: #eef2f7;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-family: Consolas, monospace;
+            font-size: 12px;
+        }
+        .legend {
+            margin-top: 22px;
+            text-align: center;
+            color: var(--subtle);
+            font-size: 12.5px;
+        }
+        @media (max-width: 1180px) {
+            .layout { grid-template-columns: 1fr; }
+            .side { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+    <header>
+        <h1>简历优化 Agent 完整流程图（LangGraph）</h1>
+        <p>FastAPI 上传 PDF → 简历审查 Agent → 优化/打分循环 → HITL 选模板 → PDF + 逐字稿 + 20 问 → ZIP 下载</p>
+    </header>
+
+    <div class="layout">
+        <!-- ================= 左侧信息栏 ================= -->
+        <aside class="side">
+            <section class="panel">
+                <h3>LangGraph 共享 State 素材</h3>
+                <div class="body">
+                    <h4>请求上下文</h4>
+                    <p><code>optimize_id</code> / <code>review_id</code> / <code>student_id</code> / <code>tenant_id</code> / <code>target_position</code> / <code>pdf_local_path</code></p>
+                    <h4>用户素材 materials（需求 17）</h4>
+                    <ul>
+                        <li>简历要标准化 / 看上去高大上</li>
+                        <li>提供一个项目思路 → 扩写成真实且不与原项目冲突的项目</li>
+                    </ul>
+                    <h4>审查结果</h4>
+                    <p><code>review_dimension_scores</code> / <code>review_weighted_score</code> / <code>review_issues</code> / <code>review_summary</code></p>
+                    <h4>优化循环</h4>
+                    <p><code>optimized_resume</code> / <code>optimize_score</code> / <code>optimize_attempts</code> / <code>optimize_iterations</code> / <code>next_feedback</code></p>
+                    <h4>后续</h4>
+                    <p><code>selected_template</code> / <code>optimized_pdf_path</code> / <code>transcript</code> / <code>qa_rounds</code> / <code>qa_items</code> / <code>zip_path</code></p>
+                </div>
+            </section>
+
+            <section class="panel orange">
+                <h3>条件边循环（未达标）</h3>
+                <div class="body">
+                    <p>综合分 &lt; 85 且 <code>attempts &lt; 5</code></p>
+                    <p>→ 回到 ② <code>optimize_resume</code></p>
+                    <p>→ 下一轮自动切换模型</p>
+                    <p>→ 满 5 轮强制进入下一节点</p>
+                </div>
+            </section>
+
+            <section class="panel teal">
+                <h3>业务数据表（需求 15）</h3>
+                <div class="body">
+                    <p>7 张定制表（自动幂等建表）：</p>
+                    <ul>
+                        <li><code>resume_optimize_tasks</code> 任务主表 / 状态 / 产物路径</li>
+                        <li><code>resume_optimize_iterations</code> 每轮优化与打分明细</li>
+                        <li><code>resume_optimize_transcripts</code> 面试逐字稿</li>
+                        <li><code>resume_optimize_interview_questions</code> 项目 / 常见问题与答案、分数</li>
+                        <li><code>resume_optimize_checkpoints</code> LangGraph checkpoint</li>
+                        <li><code>resume_optimize_checkpoint_blobs</code> channel 版本数据</li>
+                        <li><code>resume_optimize_checkpoint_writes</code> 中间写入，支撑 interrupt 恢复</li>
+                    </ul>
+                    <p>兼容原有表：<code>resume_reviews</code>（审查 Agent 落库）</p>
+                </div>
+            </section>
+
+            <section class="panel purple">
+                <h3>模型角色与切换</h3>
+                <div class="body">
+                    <p><strong>主模型：</strong>DeepSeek（deepseek-chat）</p>
+                    <p><strong>备份模型：</strong>GLM（glm-5.4）</p>
+                    <ul>
+                        <li>第 1 轮：主模型优化 → 备份模型打分</li>
+                        <li>第 2 轮：备份模型优化 → 主模型打分</li>
+                        <li>第 3 轮：主模型优化 → 备份模型打分</li>
+                        <li>第 4 轮：备份模型优化 → 主模型打分</li>
+                        <li>第 5 轮：主模型优化 → 备份模型打分</li>
+                    </ul>
+                    <p><strong>20 问节点：</strong>A = 主模型（提问 + 打分），B = 备份模型（口语化回答）</p>
+                </div>
+            </section>
+        </aside>
+
+        <!-- ================= 中间主流程 ================= -->
+        <main class="flow">
+            <div class="flow-row">
+                <div class="node start">
+                    <div class="node-title">START · 上传简历</div>
+                    <div class="node-body">
+                        <p><code>POST /api/v1/resume-optimize/tasks</code>（PDF + 可选素材 <code>materials</code>）</p>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow"></div>
+
+            <div class="flow-row">
+                <div class="node review">
+                    <div class="node-title">① review_resume · 简历审查（复用原有 Agent）</div>
+                    <div class="node-body">
+                        <p><code>build_resume_graph()</code>：extract_text → extract_structured → abstract → run_six_dimensions → diagnose_issues → summary → save_results（写入 <code>resume_reviews</code> 表）</p>
+                        <p>产出：六维度评分 <code>dimension_scores</code> / <code>weighted_score</code> / <code>issues</code> / <code>summary</code> / <code>structured</code> → 写入 State 与任务表</p>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow"></div>
+
+            <div class="flow-row">
+                <div class="node optimize">
+                    <div class="node-title">② optimize_resume · 六维度定向优化</div>
+                    <div class="node-body">
+                        <p>输入：审查六维度问题、逐条诊断、原始结构化简历、用户素材 <code>materials</code>（标准化 / 高大上 / 项目思路）</p>
+                        <p>输出：<code>OptimizedResume</code>（工作 / 项目 / 技能分组 / 量化亮点 / 难点与挑战）</p>
+                        <p>每轮落库 <code>optimized_resume</code>；用户项目思路 → 扩写成真实且不与原项目冲突的新项目</p>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow"></div>
+
+            <div class="flow-row">
+                <div class="node score">
+                    <div class="node-title">③ score_resume · 六维度打分（互补模型）</div>
+                    <div class="node-body">
+                        <p>代码层加权：项目深度 30% + 技术匹配 25% + 表达 15% + 结构 15% + 量化 10% + 真实性 5%</p>
+                        <p>产出 <code>optimize_score</code> / <code>score_detail</code> / <code>next_feedback</code>，写入迭代明细表</p>
+                        <p>第 1 轮：主模型优化 + 备份模型打分；第 2 轮：备份模型优化 + 主模型打分；逐轮交替</p>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow"></div>
+
+            <div class="flow-row">
+                <div class="node decision">
+                    <div class="node-title">条件边 route_after_score</div>
+                    <div class="node-body">
+                        <p>综合分 ≥ 85 分（合格） 或 已执行 5 轮仍未达标（强制放行）？</p>
+                    </div>
+                </div>
+            </div>
+            <div class="loop-wrap" style="margin: 10px 0 4px;">
+                <div class="arrow-label orange">否 且 attempts &lt; 5 → 回到 ② optimize_resume（循环 + 模型切换）</div>
+                <div class="loop-card"><strong>未达标循环</strong>综合分 &lt; 85 且未满 5 轮：回到优化节点，下一轮交换主/备份模型；满 5 轮自动进入下一节点。</div>
+            </div>
+            <div class="arrow green"></div>
+            <div class="arrow-label green" style="margin-top:-8px;">是 / 已满 5 轮</div>
+
+            <div class="flow-row">
+                <div class="node render">
+                    <div class="node-title">④ render_default_preview · 默认模板预览</div>
+                    <div class="node-body">
+                        <p>使用默认模板 <code>classic_single</code> 渲染 <code>preview_classic_single.pdf</code></p>
+                        <p>更新任务状态 <code>status = waiting_template</code>，<code>preview_pdf_path</code> 落库</p>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow"></div>
+
+            <div class="flow-row">
+                <div class="node hitl">
+                    <div class="node-title">⑤ template_select · HITL 中断（interrupt）<span class="badge">HITL ⏸</span></div>
+                    <div class="node-body">
+                        <p><code>interrupt(8 套模板 + 默认预览)</code> → 图挂起；<code>GET /tasks/{id}/preview</code> 查看预览</p>
+                        <p><code>POST /tasks/{id}/select-template</code> → <code>Command(resume=template_id)</code> 续接</p>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow"></div>
+            <div class="arrow-label">用户已选择模板（resume）</div>
+            <div class="arrow"></div>
+
+            <div class="flow-row">
+                <div class="node render">
+                    <div class="node-title">⑥ render_resume_pdf · 按所选模板生成 PDF</div>
+                    <div class="node-body">
+                        <p>PyMuPDF 渲染所选模板 → 本地临时路径 <code>optimized_resume_{template}.pdf</code></p>
+                        <p><code>selected_template</code> / <code>optimized_pdf_path</code> 写入数据库（<code>status = generating</code>）</p>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow"></div>
+
+            <div class="flow-row">
+                <div class="node transcript">
+                    <div class="node-title">⑦ generate_transcript · 口语化面试逐字稿</div>
+                    <div class="node-body">
+                        <p>自我介绍 / 项目介绍 / 工作经历介绍 / 项目难点-亮点-解决方案（口语化，禁止书面官方腔）</p>
+                        <p>项目追问 7-10 个（数量校验，不足自动重试）</p>
+                        <p>逐字稿 + 项目问题写入 <code>transcripts</code> / <code>interview_questions(category=project)</code> 表</p>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow"></div>
+
+            <div class="flow-row">
+                <div class="node qa">
+                    <div class="node-title">⑧ generate_qa · 20 个常见面试题（A 问 → B 答 → A 打分）</div>
+                    <div class="node-body">
+                        <p>A 模型（主模型 DeepSeek）生成 20 个贴合简历的问题</p>
+                        <p>B 模型（备份模型 GLM）口语化作答；A 模型逐题打分 0-10，必须严格 &gt; 7 分才通过</p>
+                        <p>未全通过则最多循环 3 轮（只重答失败题 + 带上轮评语），取最优一轮入库</p>
+                        <p>结果写入 <code>interview_questions(category=common)</code> 表与任务表 <code>qa_rounds</code> / <code>qa_items</code></p>
+                    </div>
+                </div>
+            </div>
+            <div class="qa-loop-arrow">未全通过且 &lt; 3 轮 → 只重答失败题（见右侧「20 问节点内部循环」）</div>
+            <div class="arrow"></div>
+
+            <div class="flow-row">
+                <div class="node archive">
+                    <div class="node-title">⑨ archive_zip · 汇总打包 ZIP</div>
+                    <div class="node-body">
+                        <p>打包 3 个文件：优化后的简历.pdf + 面试逐字稿与20个高频问题.md + 简历审查问题与修复建议.md</p>
+                        <p>zip 路径与文件名落库，<code>status = done</code></p>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow"></div>
+
+            <div class="flow-row">
+                <div class="node end">
+                    <div class="node-title">END · 下载结果</div>
+                    <div class="node-body">
+                        <p><code>GET /api/v1/resume-optimize/tasks/{id}/download</code> → <code>StreamingResponse</code> 二进制流下载 zip</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ================= 右侧信息栏 ================= -->
+        <aside class="side">
+            <section class="panel">
+                <h3>8 套简历模板（需求 9）</h3>
+                <div class="body">
+                    <ol style="margin:0; padding-left:18px;">
+                        <li><code>classic_single</code> 经典单栏（默认）</li>
+                        <li><code>modern_sidebar</code> 现代深色侧边栏</li>
+                        <li><code>minimal_bw</code> 极简黑白</li>
+                        <li><code>tech_blue</code> 科技蓝</li>
+                        <li><code>elegant_green</code> 清新绿侧边栏</li>
+                        <li><code>executive_gold</code> 商务金</li>
+                        <li><code>timeline_orange</code> 时间轴橙</li>
+                        <li><code>academic_center</code> 学术居中</li>
+                    </ol>
+                    <h4>渲染方式</h4>
+                    <p>PyMuPDF 中文排版，自动换行 / 自动分页 / 页脚页码（优先使用系统微软雅黑/宋体，内置 CJK 兜底）</p>
+                </div>
+            </section>
+
+            <section class="panel green">
+                <h3>ZIP 压缩包内容（需求 4）</h3>
+                <div class="body">
+                    <h4>1. 优化后的简历.pdf</h4>
+                    <p>用户所选模板渲染的最终 PDF</p>
+                    <h4>2. 面试逐字稿与20个高频问题.md</h4>
+                    <p>自我介绍 / 项目介绍 / 工作经历 / 难点亮点 + 7-10 个项目追问 + 20 个常见问题口语答案</p>
+                    <h4>3. 简历审查问题与修复建议.md</h4>
+                    <p>综合得分 + 六维度评分问题与建议 + 逐条问题定位与如何修复 + 优化过程记录</p>
+                </div>
+            </section>
+
+            <section class="panel blue">
+                <h3>FastAPI 接口与状态机</h3>
+                <div class="body">
+                    <h4>接口（/api/v1/resume-optimize）</h4>
+                    <ul>
+                        <li><code>POST /tasks</code> 上传 PDF</li>
+                        <li><code>GET /tasks/{id}</code> 轮询详情</li>
+                        <li><code>GET /tasks/{id}/preview</code> 预览 PDF</li>
+                        <li><code>POST /tasks/{id}/select-template</code> 选模板</li>
+                        <li><code>GET /tasks/{id}/download</code> 下载 zip</li>
+                        <li><code>GET /templates</code> 模板列表</li>
+                    </ul>
+                    <h4>任务状态</h4>
+                    <div class="status-flow">
+                        <span class="chip">reviewing</span> →
+                        <span class="chip">optimizing</span> →
+                        <span class="chip">waiting_template</span> →
+                        <span class="chip">generating</span> →
+                        <span class="chip">done</span> / <span class="chip">failed</span>
+                    </div>
+                    <h4>持久化</h4>
+                    <p>自定义 <code>SQLAlchemyCheckpointSaver</code>：checkpoint 落 Postgres，支持跨 HTTP 请求恢复 HITL 中断</p>
+                </div>
+            </section>
+
+            <section class="panel purple">
+                <h3>逐字稿与 20 问要求</h3>
+                <div class="body">
+                    <h4>逐字稿（需求 11/12）</h4>
+                    <ul>
+                        <li>口语化，禁止官方 / 书面语言</li>
+                        <li>必须含自我介绍、项目介绍、工作经历介绍</li>
+                        <li>项目难点 / 亮点 / 解决方案</li>
+                        <li>项目追问 7-10 个，入库</li>
+                    </ul>
+                    <h4>20 问（需求 13）</h4>
+                    <ul>
+                        <li>A 提问 → B 回答 → A 打分 0-10</li>
+                        <li>每题 &gt; 7 分才通过，最多 3 轮</li>
+                        <li>不通过只重答失败题</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="panel orange">
+                <h3>20 问节点内部循环</h3>
+                <div class="body">
+                    <ul>
+                        <li>轮次 <code>round_no = 1..3</code></li>
+                        <li>任一分 ≤ 7 → 进入下一轮</li>
+                        <li>下一轮 B 只重答失败题目</li>
+                        <li>带上：上轮答案 + 分数 + 评语</li>
+                        <li>全部 &gt; 7 分 → 提前结束</li>
+                        <li>3 轮后取通过题数最多一轮</li>
+                    </ul>
+                </div>
+            </section>
+        </aside>
+    </div>
+
+    <p class="legend">
+        说明：所有大模型节点使用 <code>with_structured_output</code> 输出结构化数据；原有 backend/agents/resume 审查 Agent 与基础设施未修改，优化 Agent 全部为新增模块。
+    </p>
+</div>
+</body>
+</html>
