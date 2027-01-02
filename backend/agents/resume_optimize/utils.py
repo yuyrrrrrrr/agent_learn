@@ -1,6 +1,9 @@
 # backend/agents/resume_optimize/utils.py
 # 简历优化 Agent 的通用工具函数（不含节点逻辑）
 import json
+import re
+import tempfile
+from pathlib import Path
 from typing import Any
 
 from backend.agents.resume.utils import SIX_DIMENSIONS
@@ -9,6 +12,17 @@ from backend.agents.resume_optimize.constants import (
     QA_PASS_SCORE,
 )
 from backend.agents.resume_optimize.state import OptimizeScoreResult
+
+
+def get_task_temp_dir(optimize_id: str) -> Path:
+    """获取某个优化任务的本地临时目录（自动创建），用于存放 PDF、Markdown 与 zip 产物。
+
+    目录位于系统临时目录 /resume_optimize/{optimize_id} 下，任务结束后由下载接口读取。
+    """
+    safe_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(optimize_id or "unknown"))
+    path = Path(tempfile.gettempdir()) / "resume_optimize" / safe_id
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def truncate_text(text: str | None, limit: int = 5000) -> str:
